@@ -22,7 +22,6 @@ import {
   formatDate,
   LOAN_STATUS_LABELS,
   LOAN_STATUS_BADGE,
-  LOAN_STATUS_OPTIONS,
 } from "@/lib/format";
 import { StatCard } from "@/components/common/stat-card";
 
@@ -55,6 +54,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+/** Píldoras de estado en el orden definido por la spec (incluye la opción sintética "Todos"). */
+const STATUS_PILLS: { value: string; label: string }[] = [
+  { value: "ACTIVE", label: "Activos" },
+  { value: "ALL", label: "Todos" },
+  { value: "CLOSED", label: "Cerrados" },
+  { value: "DEFAULTED", label: "En mora" },
+  { value: "CANCELLED", label: "Cancelados" },
+  { value: "REFINANCED", label: "Refinanciados" },
+];
+
 export interface LoanRow {
   id: number;
   principal: number;
@@ -71,7 +80,7 @@ export interface LoanRow {
 export function LoansClient({ loans }: { loans: LoanRow[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
   const [termFilter, setTermFilter] = useState<string>("ALL");
   const [toDelete, setToDelete] = useState<LoanRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -166,45 +175,51 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
       </div>
 
       <div className="rounded-xl border bg-card shadow-sm">
-        <div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por cliente, monto, ID…"
-              className="pl-8"
-            />
+        <div className="flex flex-col gap-3 border-b p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar por cliente, monto, ID…"
+                className="pl-8"
+              />
+            </div>
+            <Select
+              value={termFilter}
+              onValueChange={(v) => setTermFilter((v as string) ?? "ALL")}
+            >
+              <SelectTrigger className="sm:w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos los plazos</SelectItem>
+                <SelectItem value="short">Corto plazo</SelectItem>
+                <SelectItem value="long">Largo plazo</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => setStatusFilter((v as string) ?? "ALL")}
-          >
-            <SelectTrigger className="md:w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos los estados</SelectItem>
-              {LOAN_STATUS_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={termFilter}
-            onValueChange={(v) => setTermFilter((v as string) ?? "ALL")}
-          >
-            <SelectTrigger className="md:w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos los plazos</SelectItem>
-              <SelectItem value="short">Corto plazo</SelectItem>
-              <SelectItem value="long">Largo plazo</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="-mb-1 flex gap-1.5 overflow-x-auto pb-1">
+            {STATUS_PILLS.map((pill) => {
+              const active = statusFilter === pill.value;
+              return (
+                <button
+                  key={pill.value}
+                  type="button"
+                  onClick={() => setStatusFilter(pill.value)}
+                  aria-pressed={active}
+                  className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-transparent text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -236,7 +251,19 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
               </TableHeader>
               <TableBody>
                 {filtered.map((l) => (
-                  <TableRow key={l.id}>
+                  <TableRow
+                    key={l.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(`/loans/${l.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/loans/${l.id}`);
+                      }
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-muted/50"
+                  >
                     <TableCell className="font-medium">
                       {l.customer
                         ? `${l.customer.first_name} ${l.customer.last_name}`
@@ -266,13 +293,16 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
                         {LOAN_STATUS_LABELS[l.status]}
                       </span>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      className="text-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Switch
                         checked={l.send_notification === "S"}
                         onCheckedChange={(c) => toggleNotification(l, c === true)}
                       />
                     </TableCell>
-                    <TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
                         <Button
                           variant="ghost"
