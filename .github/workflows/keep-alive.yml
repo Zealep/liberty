@@ -1,0 +1,24 @@
+name: Keep Supabase Alive
+
+# Alternativa (o refuerzo) al cron de Vercel: hace ping al endpoint /api/keep-alive
+# cada 3 días para que el proyecto de Supabase no se pause por inactividad.
+#
+# Configuración: en el repo, Settings → Secrets and variables → Actions,
+# crea el secret KEEP_ALIVE_URL con la URL pública, p.ej.
+#   https://liberty.vercel.app/api/keep-alive
+
+on:
+  schedule:
+    - cron: "0 6 */3 * *" # cada 3 días a las 06:00 UTC
+  workflow_dispatch: {} # permite ejecutarlo a mano desde la pestaña Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping keep-alive endpoint
+        run: |
+          echo "Pinging $KEEP_ALIVE_URL"
+          curl -fsS --retry 3 --retry-delay 10 "$KEEP_ALIVE_URL"
+        env:
+          KEEP_ALIVE_URL: ${{ secrets.KEEP_ALIVE_URL }}

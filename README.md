@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Liberty — Monolito (Next.js + Supabase)
 
-## Getting Started
+Aplicación web integrada para la gestión de **clientes** y **préstamos** (con
+simulación de amortización, registro de pagos y exportación a PDF). Migración del
+backend Spring Boot + frontend Angular a un único proyecto Next.js.
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** (App Router, Server Components + Server Actions) · React 19 · TypeScript
+- **Supabase** (PostgreSQL + Auth) vía `@supabase/ssr`
+- **Tailwind CSS v4 + shadcn/ui** (sobre Base UI)
+- **react-hook-form + zod**, **decimal.js**, **date-fns**, **jspdf**
+
+## Funcionalidad
+
+- **Clientes**: CRUD completo con borrado lógico (estado `INACTIVE`).
+- **Préstamos**: alta con simulación de cuotas (interés **simple** y **francés**),
+  filtros, exportación de la tabla de amortización a PDF.
+- **Pagos**: registro por cuota, recálculo de estado (`PENDING`/`PAID`/`LATE`) y
+  cierre automático del préstamo cuando todas las cuotas están pagadas.
+- **Auth**: login/registro con Supabase Auth; rutas protegidas por `proxy.ts`.
+
+## Puesta en marcha
+
+### 1. Crear proyecto en Supabase
+
+1. Crea un proyecto en <https://supabase.com/dashboard>.
+2. En **Project Settings → API** copia la **URL** y la **anon/publishable key**.
+3. Pega esos valores en `.env.local`:
+
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
+   ```
+
+### 2. Aplicar el esquema
+
+En el **SQL Editor** de Supabase, ejecuta el contenido de
+[`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql)
+(crea enums, tablas, índices y políticas RLS).
+
+> Alternativa con Supabase CLI:
+> `supabase link --project-ref <ref>` y luego `supabase db push`.
+
+### 3. Ejecutar
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre la app, crea una cuenta desde la pestaña **Crear cuenta** del login
+(si tu proyecto exige confirmación por email, desactívala en
+**Authentication → Providers → Email** para desarrollo) e inicia sesión.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Comando         | Descripción                          |
+| --------------- | ------------------------------------ |
+| `npm run dev`   | Servidor de desarrollo (Turbopack)   |
+| `npm run build` | Build de producción                  |
+| `npm run start` | Servir el build de producción        |
 
-## Learn More
+## Estructura
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/(auth)/login          # Login / registro
+app/(dashboard)           # Layout con sidebar + páginas protegidas
+  ├─ page.tsx             # Dashboard (estadísticas)
+  ├─ customers            # CRUD de clientes
+  └─ loans                # Listado · nuevo · detalle/pagos
+actions/                  # Server Actions (customers, loans, payments, auth)
+lib/amortization.ts       # Cálculo de cuotas (port de InstallmentServiceImpl.java)
+lib/supabase/             # Clientes SSR + proxy de sesión
+supabase/migrations/      # Esquema SQL
+```

@@ -1,0 +1,40 @@
+INSERT INTO public.payment (amount,notes,payment_date,payment_method,reference_number,installment_id) VALUES
+	 (883.83,'','2025-08-30','DIGITAL_WALLET','',1),
+	 (883.83,NULL,'2025-09-30','DIGITAL_WALLET',NULL,2),
+	 (883.83,NULL,'2025-10-30','DIGITAL_WALLET',NULL,3),
+	 (472.80,'','2025-04-03','DIGITAL_WALLET','',28),
+	 (472.80,NULL,'2025-05-03','DIGITAL_WALLET',NULL,29),
+	 (472.80,NULL,'2025-06-03','DIGITAL_WALLET',NULL,30),
+	 (472.80,NULL,'2025-07-03','DIGITAL_WALLET',NULL,31),
+	 (472.80,NULL,'2025-08-03','DIGITAL_WALLET',NULL,32),
+	 (472.80,NULL,'2025-09-03','DIGITAL_WALLET',NULL,33),
+	 (472.80,NULL,'2025-10-03','DIGITAL_WALLET',NULL,34);
+INSERT INTO public.payment (amount,notes,payment_date,payment_method,reference_number,installment_id) VALUES
+	 (472.80,NULL,'2025-11-03','DIGITAL_WALLET',NULL,35),
+	 (750.40,'','2025-11-13','DIGITAL_WALLET','',112),
+	 (472.80,'','2025-12-02','BANK_TRANSFER','',36),
+	 (2575.00,'','2025-12-02','BANK_TRANSFER','',116),
+	 (1081.11,'','2025-12-03','BANK_TRANSFER','',40),
+	 (500.00,'','2025-12-10','BANK_TRANSFER','',113),
+	 (2575.00,'','2025-12-29','BANK_TRANSFER','',117),
+	 (472.80,'','2025-12-31','DIGITAL_WALLET','',37),
+	 (1081.11,'','2026-01-03','BANK_TRANSFER','',41),
+	 (1000.00,'','2026-01-03','DIGITAL_WALLET','',115);
+INSERT INTO public.payment (amount,notes,payment_date,payment_method,reference_number,installment_id) VALUES
+	 (2055.00,'','2025-12-18','BANK_TRANSFER','',142),
+	 (2055.00,'','2026-01-20','CASH','',143),
+	 (472.80,'','2026-03-04','DIGITAL_WALLET','',38),
+	 (472.80,NULL,'2026-03-04','DIGITAL_WALLET',NULL,39),
+	 (1081.11,'','2026-03-04','DIGITAL_WALLET','',42),
+	 (1081.11,NULL,'2026-03-04','DIGITAL_WALLET',NULL,43),
+	 (2055.00,'','2026-03-04','DIGITAL_WALLET','',144),
+	 (2055.00,'','2026-03-28','BANK_TRANSFER','',145),
+	 (1081.11,'','2026-04-07','DIGITAL_WALLET','',44),
+	 (300.00,'','2026-05-06','DIGITAL_WALLET','',166);
+INSERT INTO public.payment (amount,notes,payment_date,payment_method,reference_number,installment_id) VALUES
+	 (1081.11,'','2026-05-06','BANK_TRANSFER','',45),
+	 (2055.00,'','2026-05-06','BANK_TRANSFER','',146),
+	 (334.22,'','2026-06-01','DIGITAL_WALLET','',170),
+	 (2055.00,'','2026-05-10','CASH','',147),
+	 (500.17,'','2026-04-27','DIGITAL_WALLET','',188),
+	 (500.17,NULL,'2026-05-31','DIGITAL_WALLET',NULL,189);
