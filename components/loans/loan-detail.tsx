@@ -14,6 +14,7 @@ import {
   INSTALLMENT_STATUS_LABELS,
   INSTALLMENT_STATUS_BADGE,
 } from "@/lib/format";
+import { computeLoanMetrics } from "@/lib/loan-metrics";
 import type {
   Customer,
   Installment,
@@ -57,6 +58,7 @@ export function LoanDetail({
   const router = useRouter();
   const [paying, setPaying] = useState<PayableInstallment | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const metrics = computeLoanMetrics(installments);
 
   function openPay(i: Installment) {
     setPaying({
@@ -114,6 +116,35 @@ export function LoanDetail({
             Desembolso: {formatDate(loan.disbursement_date)}
           </p>
         </InfoCard>
+      </div>
+
+      {/* Resumen de seguimiento */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <MetricTile
+          label="Progreso"
+          value={`${metrics.paidCount}/${metrics.totalCount}`}
+          hint="cuotas pagadas"
+        />
+        <MetricTile
+          label="Saldo pendiente"
+          value={formatCurrency(metrics.pendingBalance)}
+          hint="por cobrar"
+        />
+        <MetricTile
+          label="Interés cobrado"
+          value={formatCurrency(metrics.interestEarned)}
+          hint={`de ${formatCurrency(metrics.interestEarned + metrics.interestPending)} total`}
+        />
+        <MetricTile
+          label="Estado de pago"
+          value={metrics.isOverdue ? `${metrics.overdueDays} d atraso` : "Al día"}
+          hint={
+            metrics.nextDueDate
+              ? `próx. ${formatDate(metrics.nextDueDate)}`
+              : "sin cuotas pendientes"
+          }
+          danger={metrics.isOverdue}
+        />
       </div>
 
       {/* Cuotas */}
@@ -223,6 +254,32 @@ export function LoanDetail({
         installment={paying}
         onSaved={() => router.refresh()}
       />
+    </div>
+  );
+}
+
+function MetricTile({
+  label,
+  value,
+  hint,
+  danger,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  danger?: boolean;
+}) {
+  return (
+    <div className="rounded-xl border bg-card p-4 shadow-sm">
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {label}
+      </p>
+      <p
+        className={`mt-1.5 text-xl font-semibold ${danger ? "text-red-600 dark:text-red-400" : ""}`}
+      >
+        {value}
+      </p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

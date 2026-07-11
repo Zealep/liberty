@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, HandCoins, Landmark } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  HandCoins,
+  AlertTriangle,
+  Landmark,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/customers", label: "Clientes", icon: Users },
   { href: "/loans", label: "Préstamos", icon: HandCoins },
+  { href: "/cobranza", label: "Cobranza", icon: AlertTriangle },
 ];
 
 export function Sidebar() {

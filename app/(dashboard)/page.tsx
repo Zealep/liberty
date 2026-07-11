@@ -5,9 +5,9 @@ import { StatCard } from "@/components/common/stat-card";
 import { Button } from "@/components/ui/button";
 import {
   HandCoins,
-  Users,
+  TrendingUp,
   CheckCircle2,
-  Clock,
+  AlertTriangle,
   ArrowRight,
 } from "lucide-react";
 import {
@@ -16,6 +16,11 @@ import {
   LOAN_STATUS_LABELS,
   LOAN_STATUS_BADGE,
 } from "@/lib/format";
+import {
+  computeLoanMetrics,
+  isActiveStatus,
+  type MetricInstallment,
+} from "@/lib/loan-metrics";
 import type { LoanStatus } from "@/types/db";
 
 export default async function DashboardPage() {
@@ -25,7 +30,9 @@ export default async function DashboardPage() {
   const [{ data: loans }, { count: customerCount }] = await Promise.all([
     supabase
       .from("loans")
-      .select("id, principal, status, is_short_term, disbursement_date, customer:customers(first_name, last_name)")
+      .select(
+        "id, principal, status, is_short_term, disbursement_date, customer:customers(first_name, last_name), installments(due_date, amount, interest, status)"
+      )
       .order("id", { ascending: false }),
     supabase
       .from("customers")
@@ -33,10 +40,21 @@ export default async function DashboardPage() {
       .eq("state", "ACTIVE"),
   ]);
 
-  const all = loans ?? [];
+  const all = (loans ?? []).map((l) => ({
+    ...l,
+    metrics: computeLoanMetrics((l.installments ?? []) as MetricInstallment[]),
+  }));
   const active = all.filter((l) => l.status === "ACTIVE");
   const totalPrincipal = active.reduce((s, l) => s + Number(l.principal), 0);
-  const shortTerm = all.filter((l) => l.is_short_term).length;
+
+  // Interés: esperado este mes, ya cobrado (histórico) y en mora.
+  const interestThisMonth = active.reduce(
+    (s, l) => s + l.metrics.interestThisMonth,
+    0
+  );
+  const interestEarned = all.reduce((s, l) => s + l.metrics.interestEarned, 0);
+  const overdue = all.filter((l) => isActiveStatus(l.status) && l.metrics.isOverdue);
+  const overdueAmount = overdue.reduce((s, l) => s + l.metrics.overdueAmount, 0);
   const recent = all.slice(0, 5);
 
   return (
@@ -55,26 +73,57 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total préstamos" value={all.length} icon={HandCoins} />
         <StatCard
-          label="Activos"
-          value={active.length}
+          label="Interés este mes"
+          value={formatCurrency(interestThisMonth)}
+          icon={TrendingUp}
+          hint="Cuotas activas que vencen este mes"
+          accent="text-sky-600 bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300"
+        />
+        <StatCard
+          label="Interés cobrado"
+          value={formatCurrency(interestEarned)}
           icon={CheckCircle2}
+          hint="Ganancia realizada acumulada"
           accent="text-emerald-600 bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300"
         />
         <StatCard
           label="Capital activo"
           value={formatCurrency(totalPrincipal)}
-          icon={Users}
-          accent="text-sky-600 bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300"
-        />
-        <StatCard
-          label="Corto plazo"
-          value={shortTerm}
-          icon={Clock}
+          icon={HandCoins}
+          hint={`${active.length} préstamos · ${customerCount ?? 0} clientes`}
           accent="text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-300"
         />
+        <StatCard
+          label="En mora"
+          value={overdue.length}
+          icon={AlertTriangle}
+          hint={`${formatCurrency(overdueAmount)} por cobrar`}
+          accent="text-red-600 bg-red-100 dark:bg-red-900/40 dark:text-red-300"
+        />
       </div>
+
+      {overdue.length > 0 && (
+        <Link
+          href="/cobranza"
+          className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-5 py-4 transition-colors hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:hover:bg-red-950/50"
+        >
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="size-5 text-red-600 dark:text-red-400" />
+            <div>
+              <p className="font-medium text-red-800 dark:text-red-200">
+                Tienes {overdue.length}{" "}
+                {overdue.length === 1 ? "préstamo" : "préstamos"} con cuotas
+                vencidas
+              </p>
+              <p className="text-sm text-red-700/80 dark:text-red-300/80">
+                {formatCurrency(overdueAmount)} pendiente de cobro
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="size-5 shrink-0 text-red-600 dark:text-red-400" />
+        </Link>
+      )}
 
       <div className="rounded-xl border bg-card shadow-sm">
         <div className="flex items-center justify-between border-b px-5 py-4">

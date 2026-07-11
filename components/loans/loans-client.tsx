@@ -12,10 +12,12 @@ import {
   HandCoins,
   CheckCircle2,
   Wallet,
-  Clock,
+  TrendingUp,
+  AlertTriangle,
 } from "lucide-react";
 
 import type { LoanStatus, InterestType } from "@/types/db";
+import type { LoanMetrics } from "@/lib/loan-metrics";
 import { deleteLoan, updateLoanNotification } from "@/actions/loans";
 import {
   formatCurrency,
@@ -75,6 +77,7 @@ export interface LoanRow {
   disbursement_date: string;
   send_notification: string;
   customer: { id: number; first_name: string; last_name: string } | null;
+  metrics: LoanMetrics;
 }
 
 export function LoansClient({ loans }: { loans: LoanRow[] }) {
@@ -88,29 +91,41 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
   const stats = useMemo(() => {
     const active = loans.filter((l) => l.status === "ACTIVE");
     return {
-      total: loans.length,
       active: active.length,
       principal: active.reduce((s, l) => s + Number(l.principal), 0),
-      shortTerm: loans.filter((l) => l.is_short_term).length,
+      interestThisMonth: active.reduce(
+        (s, l) => s + l.metrics.interestThisMonth,
+        0
+      ),
+      overdueLoans: loans.filter((l) => l.metrics.isOverdue).length,
+      overdueAmount: loans.reduce((s, l) => s + l.metrics.overdueAmount, 0),
     };
   }, [loans]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return loans.filter((l) => {
-      if (statusFilter !== "ALL" && l.status !== statusFilter) return false;
-      if (termFilter === "short" && !l.is_short_term) return false;
-      if (termFilter === "long" && l.is_short_term) return false;
-      if (!q) return true;
-      const name = l.customer
-        ? `${l.customer.first_name} ${l.customer.last_name}`.toLowerCase()
-        : "";
-      return (
-        name.includes(q) ||
-        String(l.principal).includes(q) ||
-        String(l.id).includes(q)
-      );
-    });
+    return loans
+      .filter((l) => {
+        if (statusFilter !== "ALL" && l.status !== statusFilter) return false;
+        if (termFilter === "short" && !l.is_short_term) return false;
+        if (termFilter === "long" && l.is_short_term) return false;
+        if (!q) return true;
+        const name = l.customer
+          ? `${l.customer.first_name} ${l.customer.last_name}`.toLowerCase()
+          : "";
+        return (
+          name.includes(q) ||
+          String(l.principal).includes(q) ||
+          String(l.id).includes(q)
+        );
+      })
+      // Los préstamos con más días de atraso primero; el resto por ID desc.
+      .sort((a, b) => {
+        if (a.metrics.overdueDays !== b.metrics.overdueDays) {
+          return b.metrics.overdueDays - a.metrics.overdueDays;
+        }
+        return b.id - a.id;
+      });
   }, [loans, search, statusFilter, termFilter]);
 
   async function toggleNotification(loan: LoanRow, checked: boolean) {
@@ -153,23 +168,31 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total" value={stats.total} icon={HandCoins} />
         <StatCard
           label="Activos"
           value={stats.active}
           icon={CheckCircle2}
+          hint={`${formatCurrency(stats.principal)} en capital`}
           accent="text-emerald-600 bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300"
+        />
+        <StatCard
+          label="Interés este mes"
+          value={formatCurrency(stats.interestThisMonth)}
+          icon={TrendingUp}
+          hint="Cuotas activas que vencen este mes"
+          accent="text-sky-600 bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300"
+        />
+        <StatCard
+          label="En mora"
+          value={stats.overdueLoans}
+          icon={AlertTriangle}
+          hint={`${formatCurrency(stats.overdueAmount)} por cobrar`}
+          accent="text-red-600 bg-red-100 dark:bg-red-900/40 dark:text-red-300"
         />
         <StatCard
           label="Capital activo"
           value={formatCurrency(stats.principal)}
           icon={Wallet}
-          accent="text-sky-600 bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300"
-        />
-        <StatCard
-          label="Corto plazo"
-          value={stats.shortTerm}
-          icon={Clock}
           accent="text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-300"
         />
       </div>
@@ -241,9 +264,9 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
                   <TableHead>Cliente</TableHead>
                   <TableHead className="text-right">Monto</TableHead>
                   <TableHead className="text-right">Tasa</TableHead>
-                  <TableHead className="text-center">Plazo</TableHead>
-                  <TableHead>Desembolso</TableHead>
-                  <TableHead>Tipo</TableHead>
+                  <TableHead className="min-w-32">Progreso</TableHead>
+                  <TableHead className="text-right">Saldo</TableHead>
+                  <TableHead>Próx. venc.</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-center">Notif.</TableHead>
                   <TableHead className="text-right">Acciones</TableHead>
@@ -265,9 +288,19 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
                     className="cursor-pointer transition-colors hover:bg-muted/50"
                   >
                     <TableCell className="font-medium">
-                      {l.customer
-                        ? `${l.customer.first_name} ${l.customer.last_name}`
-                        : "—"}
+                      <div className="flex items-center gap-2">
+                        {l.metrics.isOverdue && (
+                          <span
+                            className="size-2 shrink-0 rounded-full bg-red-500"
+                            aria-hidden
+                          />
+                        )}
+                        <span>
+                          {l.customer
+                            ? `${l.customer.first_name} ${l.customer.last_name}`
+                            : "—"}
+                        </span>
+                      </div>
                     </TableCell>
                     <TableCell className="text-right font-medium">
                       {formatCurrency(Number(l.principal))}
@@ -275,16 +308,27 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
                     <TableCell className="text-right text-muted-foreground">
                       {l.monthly_interest_rate}%
                     </TableCell>
-                    <TableCell className="text-center text-muted-foreground">
-                      {l.term_months}m
+                    <TableCell>
+                      <ProgressCell metrics={l.metrics} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(l.disbursement_date)}
+                    <TableCell className="text-right text-muted-foreground">
+                      {formatCurrency(l.metrics.pendingBalance)}
                     </TableCell>
                     <TableCell>
-                      <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium">
-                        {l.interest_type === "SIMPLE" ? "Simple" : "Francés"}
-                      </span>
+                      {l.metrics.nextDueDate ? (
+                        <div className="flex flex-col">
+                          <span className="text-sm">
+                            {formatDate(l.metrics.nextDueDate)}
+                          </span>
+                          {l.metrics.overdueDays > 0 && (
+                            <span className="text-xs font-medium text-red-600 dark:text-red-400">
+                              {l.metrics.overdueDays} d atraso
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <span
@@ -353,6 +397,25 @@ export function LoansClient({ loans }: { loans: LoanRow[] }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+/** Barra de progreso de cuotas pagadas con etiqueta "pagadas/total". */
+function ProgressCell({ metrics }: { metrics: LoanMetrics }) {
+  const { paidCount, totalCount, isOverdue } = metrics;
+  const pct = totalCount > 0 ? (paidCount / totalCount) * 100 : 0;
+  return (
+    <div className="flex min-w-28 flex-col gap-1">
+      <span className="text-xs text-muted-foreground">
+        {paidCount}/{totalCount} cuotas
+      </span>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full ${isOverdue ? "bg-red-500" : "bg-emerald-500"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
     </div>
   );
 }
